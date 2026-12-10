@@ -1,0 +1,14 @@
+{
+  "name": "blog-app-lab07",
+  "version": "1.0.0",
+  "description": "Повний цикл розробки NoSQL блог-системи на MongoDB + Express.js (Лабораторна робота 07)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "benchmark": "node scripts/benchmark.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "mongodb": "^6.8.0"
+  }
+}
