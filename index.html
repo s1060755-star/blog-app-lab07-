@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Блог-система на MongoDB (Лабораторна робота 07)</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: #f4f6f9; color: #1f2937; line-height: 1.6; }
+    header { background: #1e293b; color: #fff; padding: 1rem 0; box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+    .container { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+    .header-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+    .nav-tabs { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+    .nav-btn { background: #334155; color: #e2e8f0; border: none; padding: 0.55rem 1rem; border-radius: 6px; cursor: pointer; font-size: 0.95rem; }
+    .nav-btn.active, .nav-btn:hover { background: #3b82f6; color: #fff; }
+    .badge { background: #ef4444; color: #fff; border-radius: 999px; padding: 0.1rem 0.45rem; font-size: 0.75rem; margin-left: 0.3rem; }
+    .status-banner { background: #eff6ff; border-left: 4px solid #3b82f6; padding: 0.75rem 1rem; margin: 1rem 0; border-radius: 6px; font-size: 0.9rem; display: flex; justify-content: space-between; align-items: center; }
+    .filters-bar { display: grid; grid-template-columns: 2fr 1.5fr 1fr 1fr auto; gap: 0.75rem; margin: 1.25rem 0; background: #fff; padding: 1rem; border-radius: 8px; box-shadow: 0 1px 4px rgba(0,0,0,0.06); }
+    .filters-bar input, .filters-bar select { padding: 0.6rem 0.75rem; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 0.95rem; width: 100%; }
+    .btn { padding: 0.6rem 1.1rem; border: none; border-radius: 6px; cursor: pointer; font-size: 0.95rem; font-weight: 500; }
+    .btn-primary { background: #2563eb; color: #fff; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: #e2e8f0; color: #1e293b; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-danger { background: #dc2626; color: #fff; }
+    .btn-sm { padding: 0.3rem 0.65rem; font-size: 0.82rem; }
+    .posts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1.5rem; margin: 1.5rem 0; }
+    .post-card { background: #fff; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.07); transition: transform 0.2s; cursor: pointer; display: flex; flex-direction: column; }
+    .post-card:hover { transform: translateY(-4px); box-shadow: 0 6px 16px rgba(0,0,0,0.12); }
+    .post-card img { width: 100%; height: 180px; object-fit: cover; }
+    .post-body { padding: 1.2rem; flex: 1; display: flex; flex-direction: column; }
+    .post-title { font-size: 1.15rem; font-weight: 600; margin-bottom: 0.4rem; color: #0f172a; }
+    .post-meta { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: 0.82rem; color: #64748b; margin-bottom: 0.75rem; }
+    .post-excerpt { color: #475569; font-size: 0.92rem; margin-bottom: 1rem; flex: 1; }
+    .post-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .tag { background: #e2e8f0; color: #334155; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.78rem; cursor: pointer; }
+    .tag:hover { background: #cbd5e1; }
+    .pagination { display: flex; justify-content: center; align-items: center; gap: 0.75rem; margin: 2rem 0; }
+    .panel { background: #fff; padding: 1.5rem; border-radius: 10px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); margin: 1.5rem 0; }
+    .form-group { margin-bottom: 1rem; }
+    .form-group label { display: block; font-weight: 600; margin-bottom: 0.35rem; font-size: 0.92rem; }
+    .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 0.65rem; border: 1px solid #cbd5e1; border-radius: 6px; font-family: inherit; }
+    .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    .analytics-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 1.5rem; margin-top: 1rem; }
+    .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
+    .kpi-card { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 1rem; text-align: center; }
+    .kpi-value { font-size: 1.8rem; font-weight: 700; color: #2563eb; }
+    .kpi-label { font-size: 0.85rem; color: #64748b; }
+    .modal { display: none; position: fixed; inset: 0; background: rgba(15,23,42,0.72); z-index: 1000; overflow-y: auto; padding: 2rem 1rem; }
+    .modal-content { background: #fff; max-width: 850px; margin: 0 auto; padding: 2rem; border-radius: 12px; position: relative; }
+    .close-btn { position: absolute; top: 1rem; right: 1.25rem; font-size: 1.8rem; cursor: pointer; color: #64748b; background: none; border: none; }
+    .comment { background: #f8fafc; border-left: 3px solid #cbd5e1; padding: 0.85rem; border-radius: 6px; margin-top: 0.75rem; }
+    .comment.nested { margin-left: 1.75rem; border-left-color: #3b82f6; background: #f1f5f9; }
+    .comment-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; font-size: 0.85rem; margin-bottom: 0.35rem; }
+    .status-pill { padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .status-approved { background: #dcfce7; color: #166534; }
+    .status-pending { background: #fef9c3; color: #854d0e; }
+    .status-rejected { background: #fee2e2; color: #991b1b; }
+    .hidden { display: none; }
+    @media (max-width: 800px) {
+      .filters-bar { grid-template-columns: 1fr; }
+      .form-row { grid-template-columns: 1fr; }
+      .analytics-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container header-row">
+      <h1>📝 Блог на MongoDB</h1>
+      <nav class="nav-tabs">
+        <button class="nav-btn active" onclick="switchTab('posts')">Статті</button>
+        <button class="nav-btn" onclick="switchTab('create')">+ Нова стаття</button>
+        <button class="nav-btn" onclick="switchTab('analytics')">Аналітика</button>
+        <button class="nav-btn" onclick="switchTab('notifications')">Сповіщення <span id="notifBadge" class="badge">0</span></button>
+      </nav>
+    </div>
+  </header>
+
+  <div class="container">
+    <div id="modeBanner" class="status-banner">
+      <span id="modeText">Завантаження даних...</span>
+      <span id="cacheStatus"></span>
+    </div>
+
+    <!-- Вкладка: Статті -->
+    <section id="tab-posts">
+      <div class="filters-bar">
+        <input type="text" id="searchInput" placeholder="Повнотекстовий пошук за назвою або змістом...">
+        <input type="text" id="tagsInput" placeholder="Теги через кому (напр. mongodb, nodejs)">
+        <select id="cityFilter">
+          <option value="">Усі міста (геопошук)</option>
+          <option value="50.7472,25.3254">Луцьк (радіус 100 км)</option>
+          <option value="50.4501,30.5234">Київ (радіус 100 км)</option>
+          <option value="49.8397,24.0297">Львів (радіус 100 км)</option>
+        </select>
+        <select id="categoryFilter">
+          <option value="">Усі категорії</option>
+        </select>
+        <button class="btn btn-primary" onclick="loadPosts(1)">Застосувати</button>
+      </div>
+
+      <div id="postsGrid" class="posts-grid"></div>
+      <div id="pagination" class="pagination"></div>
+    </section>
+
+    <!-- Вкладка: Створення посту -->
+    <section id="tab-create" class="hidden">
+      <div class="panel">
+        <h2 style="margin-bottom: 1rem;">Створити нову статтю</h2>
+        <form onsubmit="createPost(event)">
+          <div class="form-group">
+            <label>Заголовок (мінімум 3 символи)</label>
+            <input type="text" id="newTitle" required minlength="3" placeholder="Наприклад: Робота з індексами у MongoDB">
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Категорія</label>
+              <select id="newCategory"></select>
+            </div>
+            <div class="form-group">
+              <label>Теги (через кому)</label>
+              <input type="text" id="newTags" placeholder="mongodb, nosql, backend">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Місто (геолокація)</label>
+              <input type="text" id="newCity" value="Луцьк">
+            </div>
+            <div class="form-group">
+              <label>Координати (широта, довгота)</label>
+              <input type="text" id="newCoords" value="50.7472, 25.3254">
+            </div>
+          </div>
+          <div class="form-group">
+            <label>Текст статті (мінімум 100 символів згідно з $jsonSchema)</label>
+            <textarea id="newContent" rows="6" required minlength="100" placeholder="Введіть повний текст статті (мінімум 100 символів)..."></textarea>
+          </div>
+          <button type="submit" class="btn btn-primary">Опублікувати статтю</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- Вкладка: Аналітика -->
+    <section id="tab-analytics" class="hidden">
+      <div class="panel">
+        <h2 style="margin-bottom: 1rem;">Аналітична панель (агрегаційні запити)</h2>
+        <div id="kpiRow" class="kpi-row"></div>
+        <div class="analytics-grid">
+          <div>
+            <h3>Топ авторів за кількістю постів</h3>
+            <canvas id="authorsChart" width="460" height="260" style="width:100%; border:1px solid #e2e8f0; border-radius:8px; margin-top:0.5rem;"></canvas>
+          </div>
+          <div>
+            <h3>Популярні категорії</h3>
+            <canvas id="categoriesChart" width="460" height="260" style="width:100%; border:1px solid #e2e8f0; border-radius:8px; margin-top:0.5rem;"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Вкладка: Сповіщення -->
+    <section id="tab-notifications" class="hidden">
+      <div class="panel">
+        <h2 style="margin-bottom: 1rem;">Сповіщення для авторів про нові коментарі</h2>
+        <div id="notificationsList"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Модальне вікно деталей посту -->
+  <div id="postModal" class="modal">
+    <div class="modal-content">
+      <button class="close-btn" onclick="closeModal()">&times;</button>
+      <div id="postDetails"></div>
+    </div>
+  </div>
+
+  <script>
+    const mockPosts = [
+      {
+        _id: "1",
+        title: "Оптимізація індексів у MongoDB (Демо)",
+        excerpt: "Детальний огляд складених, текстових та геопросторових індексів у MongoDB.",
+        content: "Це демонстраційна стаття. Коли запущено server.js та MongoDB, дані завантажуються напряму з бази blog_system через REST API з пагінацією $facet та кешуванням.",
+        author: { username: "user2", avatar_url: "https://api.dicebear.com/9.x/avataaars/svg?seed=2" },
+        category: { name: "Бази даних" },
+        tags: ["mongodb", "nosql", "indexing"],
+        featured_image: "https://picsum.photos/800/400?random=1",
+        location: { type: "Point", coordinates: [25.3254, 50.7472], city: "Луцьк" },
+        versions: [{ version: 1, title: "Оптимізація індексів у MongoDB", edited_at: "2026-12-01", edited_by: "user2" }],
+        statistics: { views: 542, likes: 34, dislikes: 2, comments_count: 2 },
+        created_at: "2026-12-01",
+        comments: [
+          {
+            comment_id: "c1",
+            author: { username: "user5" },
+            text: "Чудове пояснення роботи індексів!",
+            status: "approved",
+            created_at: "2026-12-02",
+            replies: [
+              { comment_id: "c2", author: { username: "user2" }, text: "Дякую за відгук!", status: "approved", created_at: "2026-12-02", replies: [] }
+            ]
+          }
+        ]
+      }
+    ];
+
+    let apiAvailable = false;
+    let currentPage = 1;
+    let currentPost = null;
+
+    function esc(v) {
+      return String(v ?? '').replace(/[&<>"']/g, ch => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[ch]));
+    }
+
+    function formatDate(v) {
+      const d = new Date(v);
+      return isNaN(d) ? '' : d.toLocaleDateString('uk-UA');
+    }
+
+    function switchTab(tab) {
+      ['posts', 'create', 'analytics', 'notifications'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab);
+      });
+      document.querySelectorAll('.nav-btn').forEach((btn, idx) => {
+        btn.classList.toggle('active', ['posts', 'create', 'analytics', 'notifications'][idx] === tab);
+      });
+      if (tab === 'analytics') loadAnalytics();
+      if (tab === 'notifications') loadNotifications();
+    }
+
+    async function loadCategories() {
+      try {
+        const res = await fetch('/api/categories');
+        if (!res.ok) throw new Error();
+        const cats = await res.json();
+        const filterSel = document.getElementById('categoryFilter');
+        const newSel = document.getElementById('newCategory');
+        cats.forEach(c => {
+          filterSel.innerHTML += `<option value="${c._id}">${esc(c.name)}</option>`;
+          newSel.innerHTML += `<option value="${c._id}">${esc(c.name)}</option>`;
+        });
+      } catch {
+        document.getElementById('newCategory').innerHTML = '<option value="">Бази даних</option>';
+      }
+    }
+
+    async function loadPosts(page = 1) {
+      currentPage = page;
+      const search = document.getElementById('searchInput').value.trim();
+      const tags = document.getElementById('tagsInput').value.trim();
+      const city = document.getElementById('cityFilter').value;
+      const category = document.getElementById('categoryFilter').value;
+
+      const params = new URLSearchParams({ page, limit: 6 });
+      if (search) params.set('search', search);
+      if (tags) params.set('tags', tags);
+      if (category) params.set('category', category);
+      if (city) {
+        const [lat, lng] = city.split(',');
+        params.set('lat', lat);
+        params.set('lng', lng);
+        params.set('radius', '100');
+      }
+
+      try {
+        const res = await fetch(`/api/posts?${params.toString()}`);
+        if (!res.ok) throw new Error('API error');
+        const data = await res.json();
+        apiAvailable = true;
+        document.getElementById('modeText').textContent = 'Підключено до MongoDB (Express REST API)';
+        document.getElementById('cacheStatus').textContent = data.cached ? '⚡ Дані з кешу' : '🔄 Свіжий запит до БД';
+        renderPosts(data.items);
+        renderPagination(data.pagination);
+      } catch {
+        apiAvailable = false;
+        document.getElementById('modeText').textContent = 'Демо-режим (запустіть node server.js для роботи з MongoDB)';
+        document.getElementById('cacheStatus').textContent = '';
+        renderPosts(mockPosts);
+        renderPagination({ page: 1, totalPages: 1, total: mockPosts.length });
+      }
+    }
+
+    function renderPosts(posts) {
+      const grid = document.getElementById('postsGrid');
+      grid.innerHTML = posts.length ? '' : '<p>Статей за заданими критеріями не знайдено.</p>';
+      posts.forEach(post => {
+        const card = document.createElement('div');
+        card.className = 'post-card';
+        card.onclick = () => openPost(post);
+        card.innerHTML = `
+          <img src="${esc(post.featured_image)}" alt="${esc(post.title)}">
+          <div class="post-body">
+            <h3 class="post-title">${esc(post.title)}</h3>
+            <div class="post-meta">
+              <span>👤 ${esc(post.author?.username)}</span>
+              <span>📁 ${esc(post.category?.name)}</span>
+              <span>📍 ${esc(post.location?.city || 'Україна')}</span>
+              <span>👁️ ${post.statistics?.views || 0}</span>
+            </div>
+            <p class="post-excerpt">${esc(post.excerpt)}</p>
+            <div class="post-tags">
+              ${(post.tags || []).map(t => `<span class="tag" onclick="event.stopPropagation(); filterByTag('${esc(t)}')">#${esc(t)}</span>`).join('')}
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function filterByTag(tag) {
+      document.getElementById('tagsInput').value = tag;
+      loadPosts(1);
+    }
+
+    function renderPagination(p) {
+      const el = document.getElementById('pagination');
+      el.innerHTML = `
+        <button class="btn btn-secondary" ${p.page <= 1 ? 'disabled' : ''} onclick="loadPosts(${p.page - 1})">← Назад</button>
+        <span>Сторінка ${p.page} з ${p.totalPages || 1} (усього: ${p.total})</span>
+        <button class="btn btn-secondary" ${p.page >= p.totalPages ? 'disabled' : ''} onclick="loadPosts(${p.page + 1})">Вперед →</button>
+      `;
+    }
+
+    async function openPost(post) {
+      if (apiAvailable) {
+        const res = await fetch(`/api/posts/${post._id}`);
+        if (res.ok) post = await res.json();
+      }
+      currentPost = post;
+      renderPostModal(post);
+      document.getElementById('postModal').style.display = 'block';
+    }
+
+    function renderCommentsTree(comments, isNested = false) {
+      if (!comments || !comments.length) return '';
+      return comments.map(c => `
+        <div class="comment ${isNested ? 'nested' : ''}">
+          <div class="comment-header">
+            <span><strong>${esc(c.author?.username)}</strong> · ${formatDate(c.created_at)}</span>
+            <div>
+              <span class="status-pill status-${esc(c.status)}">${esc(c.status)}</span>
+              ${apiAvailable ? `
+                <button class="btn btn-success btn-sm" onclick="moderateComment('${c.comment_id}', 'approved')">✓</button>
+                <button class="btn btn-danger btn-sm" onclick="moderateComment('${c.comment_id}', 'rejected')">✕</button>
+                <button class="btn btn-secondary btn-sm" onclick="replyTo('${c.comment_id}')">Відповісти</button>
+              ` : ''}
+            </div>
+          </div>
+          <p>${esc(c.text)}</p>
+          ${renderCommentsTree(c.replies, true)}
+        </div>
+      `).join('');
+    }
+
+    function renderPostModal(post) {
+      document.getElementById('postDetails').innerHTML = `
+        <img src="${esc(post.featured_image)}" style="width:100%; max-height:260px; object-fit:cover; border-radius:8px; margin-bottom:1rem;">
+        <h2>${esc(post.title)}</h2>
+        <div class="post-meta" style="margin:0.75rem 0;">
+          <span>👤 ${esc(post.author?.username)}</span>
+          <span>📁 ${esc(post.category?.name)}</span>
+          <span>📍 ${esc(post.location?.city || '—')}</span>
+          <span>👁️ ${post.statistics?.views || 0}</span>
+          <span>Версій: ${(post.versions || []).length}</span>
+        </div>
+        <p style="margin-bottom:1rem;">${esc(post.content)}</p>
+        <div style="display:flex; gap:0.75rem; margin-bottom:1.5rem;">
+          <button class="btn btn-primary" onclick="reactPost('like')">👍 Лайк (${post.statistics?.likes || 0})</button>
+          <button class="btn btn-secondary" onclick="reactPost('dislike')">👎 Дизлайк (${post.statistics?.dislikes || 0})</button>
+        </div>
+        <details style="margin-bottom:1.5rem;">
+          <summary style="cursor:pointer; font-weight:600;">Історія версій (${(post.versions || []).length})</summary>
+          <ul style="margin-top:0.5rem; padding-left:1.25rem;">
+            ${(post.versions || []).map(v => `<li>v${v.version}: ${esc(v.title)} (${esc(v.edited_by)}, ${formatDate(v.edited_at)})</li>`).join('')}
+          </ul>
+        </details>
+        <hr style="border:none; border-top:1px solid #e2e8f0; margin:1rem 0;">
+        <h3>Коментарі (${post.statistics?.comments_count || (post.comments || []).length})</h3>
+        <form onsubmit="submitComment(event)" style="margin:1rem 0; display:flex; gap:0.5rem; flex-wrap:wrap;">
+          <input type="hidden" id="replyParentId" value="">
+          <input type="text" id="commentUser" placeholder="Ваше ім'я" required style="flex:1; min-width:140px; padding:0.5rem; border:1px solid #cbd5e1; border-radius:6px;">
+          <input type="text" id="commentText" placeholder="Текст коментаря..." required style="flex:3; min-width:220px; padding:0.5rem; border:1px solid #cbd5e1; border-radius:6px;">
+          <button type="submit" class="btn btn-primary">Надіслати</button>
+        </form>
+        <div>${renderCommentsTree(post.comments)}</div>
+      `;
+    }
+
+    function replyTo(commentId) {
+      document.getElementById('replyParentId').value = commentId;
+      document.getElementById('commentText').placeholder = 'Відповідь на вибраний коментар...';
+      document.getElementById('commentText').focus();
+    }
+
+    async function reactPost(type) {
+      if (!apiAvailable || !currentPost) return;
+      const res = await fetch(`/api/posts/${currentPost._id}/react`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ type })
+      });
+      if (res.ok) {
+        currentPost.statistics = await res.json();
+        renderPostModal(currentPost);
+      }
+    }
+
+    async function submitComment(e) {
+      e.preventDefault();
+      if (!apiAvailable || !currentPost) return alert('Додавання коментарів працює при запущеному server.js');
+      const username = document.getElementById('commentUser').value.trim();
+      const text = document.getElementById('commentText').value.trim();
+      const parent_comment_id = document.getElementById('replyParentId').value || undefined;
+      const res = await fetch(`/api/posts/${currentPost._id}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, text, parent_comment_id })
+      });
+      if (res.ok) openPost(currentPost);
+    }
+
+    async function moderateComment(commentId, status) {
+      if (!apiAvailable || !currentPost) return;
+      const res = await fetch(`/api/posts/${currentPost._id}/comments/${commentId}/moderate`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status })
+      });
+      if (res.ok) openPost(currentPost);
+    }
+
+    async function createPost(e) {
+      e.preventDefault();
+      if (!apiAvailable) return alert('Запустіть node server.js та MongoDB для створення статей');
+      const [lat, lng] = document.getElementById('newCoords').value.split(',').map(s => parseFloat(s.trim()));
+      const res = await fetch('/api/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: document.getElementById('newTitle').value,
+          category_id: document.getElementById('newCategory').value,
+          tags: document.getElementById('newTags').value,
+          city: document.getElementById('newCity').value,
+          lat, lng,
+          content: document.getElementById('newContent').value
+        })
+      });
+      if (res.ok) {
+        alert('Статтю успішно опубліковано!');
+        e.target.reset();
+        switchTab('posts');
+        loadPosts(1);
+      } else {
+        const err = await res.json();
+        alert('Помилка: ' + err.error);
+      }
+    }
+
+    function drawBarChart(canvasId, items, labelKey, valueKey, color) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!items.length) return;
+      const maxVal = Math.max(...items.map(i => i[valueKey]), 1);
+      const barHeight = 20;
+      const gap = 8;
+      ctx.font = '12px sans-serif';
+      items.slice(0, 8).forEach((item, idx) => {
+        const y = 16 + idx * (barHeight + gap);
+        const label = String(item[labelKey]).slice(0, 18);
+        const val = item[valueKey];
+        const barW = (val / maxVal) * (canvas.width - 180);
+        ctx.fillStyle = '#334155';
+        ctx.fillText(label, 10, y + 14);
+        ctx.fillStyle = color;
+        ctx.fillRect(130, y, barW, barHeight);
+        ctx.fillStyle = '#0f172a';
+        ctx.fillText(String(val), 136 + barW, y + 14);
+      });
+    }
+
+    async function loadAnalytics() {
+      let data = {
+        topAuthors: [{ username: 'user2', posts_count: 10 }, { username: 'user5', posts_count: 9 }],
+        popularCategories: [{ category_name: 'Бази даних', posts_count: 6 }, { category_name: 'DevOps', posts_count: 6 }],
+        commentsStats: { total_posts: 55, total_comments: 330, avg_comments_per_post: 6 }
+      };
+      if (apiAvailable) {
+        const res = await fetch('/api/analytics');
+        if (res.ok) data = await res.json();
+      }
+      document.getElementById('kpiRow').innerHTML = `
+        <div class="kpi-card"><div class="kpi-value">${data.commentsStats.total_posts}</div><div class="kpi-label">Усього статей</div></div>
+        <div class="kpi-card"><div class="kpi-value">${data.commentsStats.total_comments}</div><div class="kpi-label">Усього коментарів</div></div>
+        <div class="kpi-card"><div class="kpi-value">${(data.commentsStats.avg_comments_per_post || 0).toFixed(2)}</div><div class="kpi-label">Середньо коментарів/пост</div></div>
+      `;
+      drawBarChart('authorsChart', data.topAuthors, 'username', 'posts_count', '#3b82f6');
+      drawBarChart('categoriesChart', data.popularCategories, 'category_name', 'posts_count', '#10b981');
+    }
+
+    async function loadNotifications() {
+      const list = document.getElementById('notificationsList');
+      if (!apiAvailable) {
+        list.innerHTML = '<p>Сповіщення доступні при запущеному Node.js сервері з MongoDB.</p>';
+        return;
+      }
+      const res = await fetch('/api/notifications');
+      const items = await res.json();
+      document.getElementById('notifBadge').textContent = items.filter(i => !i.is_read).length;
+      list.innerHTML = items.map(n => `
+        <div class="comment" style="border-left-color:${n.is_read ? '#cbd5e1' : '#ef4444'}">
+          <strong>${esc(n.message)}</strong>
+          <div style="font-size:0.8rem; color:#64748b;">${formatDate(n.created_at)}</div>
+        </div>
+      `).join('') || '<p>Сповіщень немає.</p>';
+    }
+
+    function closeModal() { document.getElementById('postModal').style.display = 'none'; }
+    window.onclick = e => { if (e.target === document.getElementById('postModal')) closeModal(); };
+
+    loadCategories();
+    loadPosts(1);
+    loadNotifications();
+  </script>
+</body>
+</html>
